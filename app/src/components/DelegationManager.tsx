@@ -1,11 +1,10 @@
-// File: src/components/DelegationManager.tsx
 'use client';
 
 import { useWorkspace } from '@/hooks/useWorkspace';
 import { useDelegation } from '@/hooks/useDelegation';
 import { PublicKey, Transaction } from '@solana/web3.js';
 import { useEffect, useState, useCallback } from 'react';
-import * as anchor from '@coral-xyz/anchor'; // Import the entire anchor library
+import * as anchor from '@coral-xyz/anchor';
 
 export const DelegationManager = () => {
     const { wallet, program, provider } = useWorkspace();
@@ -28,21 +27,19 @@ export const DelegationManager = () => {
             const account = await program.account.user.fetch(userPDA);
             setUserAccount(account);
             
-            // Load delegation info
             const delegatorsList = await getDelegators(wallet.publicKey);
             setDelegators(delegatorsList);
             
             const power = await getVotingPower(wallet.publicKey);
             setVotingPower(power);
         } catch (err) {
-            // It's normal for the account not to be found initially
             setUserAccount(null);
             setDelegators([]);
             setVotingPower(1);
         } finally {
             setIsLoading(false);
         }
-    }, [program, wallet?.publicKey]);
+    }, [program, wallet?.publicKey, getDelegators, getVotingPower]);
 
     useEffect(() => {
         fetchUserAccount();
@@ -57,9 +54,7 @@ export const DelegationManager = () => {
                 [Buffer.from("user"), wallet.publicKey.toBuffer()],
                 program.programId
             );
-
-            // THE FIX: Manually build the instruction and then the transaction.
-            // This is a more robust pattern that ensures the wallet signs correctly.
+            
             const ix = await program.methods
                 .createUser()
                 .accounts({
@@ -70,11 +65,9 @@ export const DelegationManager = () => {
 
             const tx = new Transaction().add(ix);
             const signature = await provider.sendAndConfirm(tx);
-            console.log("Create user transaction signature", signature);
 
-            await fetchUserAccount(); // Refresh account state
+            await fetchUserAccount();
         } catch (err: any) {
-            console.error("Failed to create user account:", err);
             setError(err.message || "An unknown error occurred during account creation.");
         } finally {
             setIsLoading(false);
@@ -92,7 +85,6 @@ export const DelegationManager = () => {
                 program.programId
             );
 
-            // THE FIX: Manually build the instruction and then the transaction.
             const ix = await program.methods
                 .delegateVote(delegatePubKey)
                 .accounts({
@@ -102,12 +94,10 @@ export const DelegationManager = () => {
 
             const tx = new Transaction().add(ix);
             const signature = await provider.sendAndConfirm(tx);
-            console.log("Delegate vote transaction signature", signature);
 
-            await fetchUserAccount(); // Refresh account state
-            setDelegateAddress(''); // Clear input
+            await fetchUserAccount();
+            setDelegateAddress('');
         } catch (err: any) {
-            console.error("Failed to delegate vote:", err);
             setError("Invalid address or failed to delegate.");
         } finally {
             setIsLoading(false);
@@ -145,7 +135,6 @@ export const DelegationManager = () => {
         <div className="bg-gray-800 p-6 rounded-lg border border-gray-700">
             <h2 className="text-2xl font-bold text-white mb-4">Manage Your Vote Delegation</h2>
             
-            {/* Current Delegation Status */}
             <div className="mb-6">
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
                     <div className="bg-gray-900 p-4 rounded-lg">
@@ -174,7 +163,6 @@ export const DelegationManager = () => {
                     </p>
                 </div>
                 
-                {/* Show delegators if any */}
                 {delegators.length > 0 && (
                     <div className="mb-4">
                         <p className="text-gray-400 mb-2">Users who delegated to you:</p>
@@ -189,7 +177,6 @@ export const DelegationManager = () => {
                 )}
             </div>
             
-            {/* Delegation Change Form */}
             <div className="space-y-2">
                 <input
                     type="text"

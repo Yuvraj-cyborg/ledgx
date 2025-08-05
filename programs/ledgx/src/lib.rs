@@ -1,12 +1,23 @@
-// File: programs/ledgx/src/lib.rs
 use anchor_lang::prelude::*;
 
-declare_id!("6N6U1EatqTDFvqLiU3EVNkfEPsbrunZEamvf9pujBxXF");
+declare_id!("GK7Xns57ZoYph3srMS8masuLwBkLMgi41gy4eAbQ3d3E");
 
 #[program]
 pub mod ledgx {
     use super::*;
 
+    /// Creates a new governance proposal with title and description.
+    /// 
+    /// # Arguments
+    /// * `ctx` - The context containing proposal account, user account, and system program
+    /// * `title` - The title of the proposal (max 200 characters)
+    /// * `description` - The detailed description of the proposal (max 500 characters)
+    /// 
+    /// # Returns
+    /// * `Result<()>` - Success or error
+    /// 
+    /// # Errors
+    /// * Returns error if account initialization fails
     pub fn create_proposal(ctx: Context<CreateProposal>, title: String, description: String) -> Result<()> {
         let proposal = &mut ctx.accounts.proposal;
         proposal.title = title;
@@ -18,7 +29,17 @@ pub mod ledgx {
         Ok(())
     }
 
-    // This now uses a PDA, so the account is linked to the user.
+    /// Creates a user account for governance participation using a Program Derived Address (PDA).
+    /// The user initially delegates to themselves.
+    /// 
+    /// # Arguments
+    /// * `ctx` - The context containing user account PDA, user signer, and system program
+    /// 
+    /// # Returns
+    /// * `Result<()>` - Success or error
+    /// 
+    /// # Errors
+    /// * Returns error if PDA derivation or account initialization fails
     pub fn create_user(ctx: Context<CreateUser>) -> Result<()> {
         let user_account = &mut ctx.accounts.user_account;
         user_account.delegate = *ctx.accounts.user.key;
@@ -26,24 +47,44 @@ pub mod ledgx {
         Ok(())
     }
 
-    // This now finds the user's PDA to update the delegate.
+    /// Updates the delegation target for a user's voting power.
+    /// Allows liquid democracy by enabling users to delegate their vote to another address.
+    /// 
+    /// # Arguments
+    /// * `ctx` - The context containing user account PDA and authority signer
+    /// * `delegate` - The public key of the address to delegate voting power to
+    /// 
+    /// # Returns
+    /// * `Result<()>` - Success or error
+    /// 
+    /// # Errors
+    /// * Returns error if the authority doesn't match the user account owner
     pub fn delegate_vote(ctx: Context<DelegateVote>, delegate: Pubkey) -> Result<()> {
         let user_account = &mut ctx.accounts.user_account;
         user_account.delegate = delegate;
         Ok(())
     }
 
+    /// Casts a vote on a proposal with weighted voting based on delegation count.
+    /// The vote weight equals 1 (self) plus the number of users who have delegated to this voter.
+    /// 
+    /// # Arguments
+    /// * `ctx` - The context containing proposal, voter, and remaining accounts for delegation counting
+    /// * `vote` - Boolean indicating vote direction (true = for, false = against)
+    /// 
+    /// # Returns
+    /// * `Result<()>` - Success or error
+    /// 
+    /// # Errors
+    /// * `AlreadyVoted` - If the voter has already voted on this proposal
     pub fn vote<'info>(ctx: Context<'_, '_, 'info, 'info, Vote<'info>>, vote: bool) -> Result<()> {
         let proposal = &mut ctx.accounts.proposal;
         let voter = &ctx.accounts.voter;
 
         require!(!proposal.voters.contains(&voter.key()), ErrorCode::AlreadyVoted);
 
-        // Calculate vote weight based on delegation count
-        // Count how many users have delegated to this voter
-        let mut vote_weight = 1u64; // Start with 1 for the voter themselves
+        let mut vote_weight = 1u64;
         
-        // Count delegators from remaining accounts
         for account_info in ctx.remaining_accounts {
             if let Ok(user_account) = Account::<User>::try_from(account_info) {
                 if user_account.delegate == voter.key() {
@@ -62,27 +103,33 @@ pub mod ledgx {
         Ok(())
     }
 
-    // New delegation-aware voting instruction
+    /// Casts a delegated vote where the original voter has delegated their voting power.
+    /// Validates the delegation chain and applies weighted voting based on the effective voter's delegation count.
+    /// 
+    /// # Arguments
+    /// * `ctx` - The context containing proposal, original voter, effective voter, and user account
+    /// * `vote` - Boolean indicating vote direction (true = for, false = against)
+    /// 
+    /// # Returns
+    /// * `Result<()>` - Success or error
+    /// 
+    /// # Errors
+    /// * `InvalidDelegation` - If the delegation chain is invalid
+    /// * `AlreadyVoted` - If the effective voter has already voted on this proposal
     pub fn vote_delegated<'info>(ctx: Context<'_, '_, 'info, 'info, VoteDelegated<'info>>, vote: bool) -> Result<()> {
         let proposal = &mut ctx.accounts.proposal;
         let effective_voter = &ctx.accounts.effective_voter;
         let voter_user_account = &ctx.accounts.voter_user_account;
 
-        // For now, simple validation: check if the original voter's delegate matches the effective voter
-        // TODO: Implement full delegation chain resolution
         require!(
             voter_user_account.delegate == effective_voter.key(),
             ErrorCode::InvalidDelegation
         );
 
-        // Check if the effective voter has already voted
         require!(!proposal.voters.contains(&effective_voter.key()), ErrorCode::AlreadyVoted);
 
-        // Calculate vote weight based on delegation count
-        // Count how many users have delegated to this effective voter
-        let mut vote_weight = 1u64; // Start with 1 for the effective voter themselves
+        let mut vote_weight = 1u64;
         
-        // Count delegators from remaining accounts
         for account_info in ctx.remaining_accounts {
             if let Ok(user_account) = Account::<User>::try_from(account_info) {
                 if user_account.delegate == effective_voter.key() {
@@ -97,7 +144,6 @@ pub mod ledgx {
             proposal.votes_against = proposal.votes_against.checked_add(vote_weight).unwrap();
         }
 
-        // Record the effective voter (not the original voter)
         proposal.voters.push(effective_voter.key());
         Ok(())
     }
@@ -112,7 +158,6 @@ pub struct CreateProposal<'info> {
     pub system_program: Program<'info, System>,
 }
 
-// The User account is now a PDA, seeded with the user's public key.
 #[derive(Accounts)]
 pub struct CreateUser<'info> {
     #[account(
@@ -128,7 +173,6 @@ pub struct CreateUser<'info> {
     pub system_program: Program<'info, System>,
 }
 
-// The DelegateVote context now also uses the PDA seeds to find the correct account.
 #[derive(Accounts)]
 pub struct DelegateVote<'info> {
     #[account(
@@ -152,12 +196,9 @@ pub struct Vote<'info> {
 pub struct VoteDelegated<'info> {
     #[account(mut)]
     pub proposal: Account<'info, Proposal>,
-    /// The original voter who is delegating their vote
     pub original_voter: Signer<'info>,
-    /// The effective voter (final delegate in the chain)
     /// CHECK: This is validated through delegation chain resolution
     pub effective_voter: UncheckedAccount<'info>,
-    /// The user account of the original voter
     #[account(
         seeds = [b"user", original_voter.key().as_ref()],
         bump

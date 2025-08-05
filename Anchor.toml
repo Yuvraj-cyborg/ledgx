@@ -6,7 +6,7 @@ resolution = true
 skip-lint = false
 
 [programs.localnet]
-ledgx = "6N6U1EatqTDFvqLiU3EVNkfEPsbrunZEamvf9pujBxXF"
+ledgx = "GK7Xns57ZoYph3srMS8masuLwBkLMgi41gy4eAbQ3d3E"
 
 [registry]
 url = "https://api.apr.dev"

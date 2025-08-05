@@ -5,7 +5,7 @@
  * IDL can be found at `target/idl/ledgx.json`.
  */
 export type Ledgx = {
-  "address": "6N6U1EatqTDFvqLiU3EVNkfEPsbrunZEamvf9pujBxXF",
+  "address": "GK7Xns57ZoYph3srMS8masuLwBkLMgi41gy4eAbQ3d3E",
   "metadata": {
     "name": "ledgx",
     "version": "0.1.0",
@@ -15,6 +15,20 @@ export type Ledgx = {
   "instructions": [
     {
       "name": "createProposal",
+      "docs": [
+        "Creates a new governance proposal with title and description.",
+        "",
+        "# Arguments",
+        "* `ctx` - The context containing proposal account, user account, and system program",
+        "* `title` - The title of the proposal (max 200 characters)",
+        "* `description` - The detailed description of the proposal (max 500 characters)",
+        "",
+        "# Returns",
+        "* `Result<()>` - Success or error",
+        "",
+        "# Errors",
+        "* Returns error if account initialization fails"
+      ],
       "discriminator": [
         132,
         116,
@@ -54,6 +68,19 @@ export type Ledgx = {
     },
     {
       "name": "createUser",
+      "docs": [
+        "Creates a user account for governance participation using a Program Derived Address (PDA).",
+        "The user initially delegates to themselves.",
+        "",
+        "# Arguments",
+        "* `ctx` - The context containing user account PDA, user signer, and system program",
+        "",
+        "# Returns",
+        "* `Result<()>` - Success or error",
+        "",
+        "# Errors",
+        "* Returns error if PDA derivation or account initialization fails"
+      ],
       "discriminator": [
         108,
         227,
@@ -67,7 +94,24 @@ export type Ledgx = {
       "accounts": [
         {
           "name": "userAccount",
-          "writable": true
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  117,
+                  115,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "user"
+              }
+            ]
+          }
         },
         {
           "name": "user",
@@ -83,6 +127,20 @@ export type Ledgx = {
     },
     {
       "name": "delegateVote",
+      "docs": [
+        "Updates the delegation target for a user's voting power.",
+        "Allows liquid democracy by enabling users to delegate their vote to another address.",
+        "",
+        "# Arguments",
+        "* `ctx` - The context containing user account PDA and authority signer",
+        "* `delegate` - The public key of the address to delegate voting power to",
+        "",
+        "# Returns",
+        "* `Result<()>` - Success or error",
+        "",
+        "# Errors",
+        "* Returns error if the authority doesn't match the user account owner"
+      ],
       "discriminator": [
         12,
         116,
@@ -96,7 +154,24 @@ export type Ledgx = {
       "accounts": [
         {
           "name": "userAccount",
-          "writable": true
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  117,
+                  115,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "authority"
+              }
+            ]
+          }
         },
         {
           "name": "authority",
@@ -115,6 +190,20 @@ export type Ledgx = {
     },
     {
       "name": "vote",
+      "docs": [
+        "Casts a vote on a proposal with weighted voting based on delegation count.",
+        "The vote weight equals 1 (self) plus the number of users who have delegated to this voter.",
+        "",
+        "# Arguments",
+        "* `ctx` - The context containing proposal, voter, and remaining accounts for delegation counting",
+        "* `vote` - Boolean indicating vote direction (true = for, false = against)",
+        "",
+        "# Returns",
+        "* `Result<()>` - Success or error",
+        "",
+        "# Errors",
+        "* `AlreadyVoted` - If the voter has already voted on this proposal"
+      ],
       "discriminator": [
         227,
         110,
@@ -144,15 +233,30 @@ export type Ledgx = {
     },
     {
       "name": "voteDelegated",
+      "docs": [
+        "Casts a delegated vote where the original voter has delegated their voting power.",
+        "Validates the delegation chain and applies weighted voting based on the effective voter's delegation count.",
+        "",
+        "# Arguments",
+        "* `ctx` - The context containing proposal, original voter, effective voter, and user account",
+        "* `vote` - Boolean indicating vote direction (true = for, false = against)",
+        "",
+        "# Returns",
+        "* `Result<()>` - Success or error",
+        "",
+        "# Errors",
+        "* `InvalidDelegation` - If the delegation chain is invalid",
+        "* `AlreadyVoted` - If the effective voter has already voted on this proposal"
+      ],
       "discriminator": [
-        180,
-        17,
-        39,
-        156,
-        78,
-        200,
-        123,
-        89
+        109,
+        218,
+        148,
+        74,
+        172,
+        240,
+        0,
+        225
       ],
       "accounts": [
         {
@@ -167,7 +271,24 @@ export type Ledgx = {
           "name": "effectiveVoter"
         },
         {
-          "name": "voterUserAccount"
+          "name": "voterUserAccount",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  117,
+                  115,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "originalVoter"
+              }
+            ]
+          }
         }
       ],
       "args": [

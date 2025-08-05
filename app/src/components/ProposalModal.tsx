@@ -6,7 +6,7 @@ import React, { useState } from 'react';
 interface ProposalModalProps {
     isOpen: boolean;
     onClose: () => void;
-    onProposalCreated: () => void; // Callback to refresh the list
+    onProposalCreated: () => void;
 }
 
 export const ProposalModal: React.FC<ProposalModalProps> = ({ isOpen, onClose, onProposalCreated }) => {
@@ -32,7 +32,6 @@ export const ProposalModal: React.FC<ProposalModalProps> = ({ isOpen, onClose, o
         try {
             const newProposal = Keypair.generate();
 
-            // Build instruction manually for better control
             const ix = await program.methods
                 .createProposal(title, description)
                 .accounts({
@@ -43,16 +42,13 @@ export const ProposalModal: React.FC<ProposalModalProps> = ({ isOpen, onClose, o
 
             const tx = new Transaction().add(ix);
             const signature = await provider.sendAndConfirm(tx, [newProposal]);
-            console.log("Create proposal transaction signature", signature);
             
-            onProposalCreated(); // Trigger the refresh
-            onClose(); // Close the modal
+            onProposalCreated();
+            onClose();
         } catch (err: any) {
-            console.error("Failed to create proposal:", err);
             setError(err.message || 'An unknown error occurred.');
         } finally {
             setIsLoading(false);
-            // Reset form
             setTitle('');
             setDescription('');
         }

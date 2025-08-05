@@ -5,8 +5,12 @@
     "lint": "prettier */*.js \"*/**/*{.js,.ts}\" --check",
     "build": "anchor build",
     "deploy": "anchor deploy",
+    "deploy:devnet": "anchor deploy --provider.cluster devnet",
+    "deploy:mainnet": "anchor deploy --provider.cluster mainnet",
     "test": "bun run build && bun test",
-    "start": "cd app && bun dev"
+    "start": "cd app && bun dev",
+    "build:app": "cd app && bun run build",
+    "start:prod": "cd app && bun start"
   },
   "dependencies": {
     "@coral-xyz/anchor": "^0.31.1"
@@ -16,8 +20,12 @@
     "@types/chai": "^5.2.2",
     "@types/mocha": "^10.0.10",
     "chai": "^4.3.4",
+    "clsx": "^2.1.1",
+    "framer-motion": "^12.23.12",
     "mocha": "^9.0.3",
     "prettier": "^2.6.2",
+    "tailwind-merge": "^3.3.1",
+    "tailwindcss": "^4.1.11",
     "ts-mocha": "^10.0.0",
     "ts-node": "^10.9.2",
     "typescript": "^5.9.2"

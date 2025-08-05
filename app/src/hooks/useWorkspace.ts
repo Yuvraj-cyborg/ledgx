@@ -1,13 +1,10 @@
-// File: src/hooks/useWorkspace.ts
-import { AnchorProvider, Program, Idl } from '@coral-xyz/anchor';
+'use client';
+
+import { AnchorProvider, Program } from '@coral-xyz/anchor';
 import { useAnchorWallet, useConnection } from '@solana/wallet-adapter-react';
 import { useMemo } from 'react';
 import idlJson from '@/idl/ledgx.json';
-import { Ledgx } from '@/idl/ledgx'; // Import the type from the new .ts file
-import { PublicKey } from '@solana/web3.js';
-
-// Define your program ID here
-const PROGRAM_ID = new PublicKey("6N6U1EatqTDFvqLiU3EVNkfEPsbrunZEamvf9pujBxXF");
+import { Ledgx } from '@/idl/ledgx';
 
 export const useWorkspace = () => {
     const wallet = useAnchorWallet();
@@ -22,15 +19,13 @@ export const useWorkspace = () => {
         if (!provider) return null;
 
         try {
-            // Override the program ID in the IDL with our custom one
             const customIdl = {
                 ...idlJson,
-                address: "6N6U1EatqTDFvqLiU3EVNkfEPsbrunZEamvf9pujBxXF"
+                address: idlJson.address
             };
 
             return new Program<Ledgx>(customIdl as any, provider);
         } catch (error) {
-            console.error('Error creating program:', error);
             return null;
         }
     }, [provider]);

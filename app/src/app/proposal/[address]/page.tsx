@@ -1,4 +1,3 @@
-// File: src/app/proposal/[address]/page.tsx
 'use client';
 
 import { Header } from "@/components/Header";
@@ -32,25 +31,22 @@ const ProposalDetail = () => {
             const account = await program.account.proposal.fetch(proposalAddress);
             setProposal(account);
         } catch (err) {
-            console.error("Failed to fetch proposal:", err);
             setError("Could not load the proposal.");
         } finally {
             setIsLoading(false);
         }
     }, [program, address]);
 
-    // Load delegation info when wallet connects
     const loadDelegationInfo = useCallback(async () => {
         if (!wallet?.publicKey) return;
-
+        
         try {
             const delegation = await resolveDelegation(wallet.publicKey);
             setDelegationInfo(delegation);
-
+            
             const power = await getVotingPower(delegation.effectiveVoter);
             setVotingPower(power);
         } catch (error) {
-            console.error('Error loading delegation info:', error);
             setDelegationInfo({
                 effectiveVoter: wallet.publicKey,
                 delegationChain: [wallet.publicKey],
@@ -69,35 +65,24 @@ const ProposalDetail = () => {
         if (!program || !wallet?.publicKey || !provider || typeof address !== 'string' || !delegationInfo) return;
         setIsLoading(true);
         setError('');
-
+        
         try {
             const proposalAddress = new PublicKey(address);
 
-            console.log(`Voting as ${wallet.publicKey.toString()}`);
-            console.log(`Effective voter: ${delegationInfo.effectiveVoter.toString()}`);
-            console.log(`Vote weight: ${delegationInfo.voteWeight}`);
-            console.log(`Delegation chain: ${delegationInfo.delegationChain.map(pk => pk.toString()).join(' -> ')}`);
-
             let ix;
-
-            // Check if delegation is involved
+            
             const isDelegated = !delegationInfo.effectiveVoter.equals(wallet.publicKey);
-
+            
             if (isDelegated) {
-                // Use delegated vote instruction
                 const [voterUserPDA] = anchor.web3.PublicKey.findProgramAddressSync(
                     [Buffer.from("user"), wallet.publicKey.toBuffer()],
                     program.programId
                 );
 
-                console.log('Using delegated vote instruction');
-
                 try {
-                    // Get all delegators to pass as remaining accounts for vote weight calculation
                     const delegators = await getDelegators(delegationInfo.effectiveVoter);
                     const remainingAccounts = [];
                     
-                    // Add user accounts for each delegator
                     for (const delegator of delegators) {
                         try {
                             const [delegatorUserPDA] = anchor.web3.PublicKey.findProgramAddressSync(
@@ -110,11 +95,9 @@ const ProposalDetail = () => {
                                 isSigner: false,
                             });
                         } catch (e) {
-                            console.warn(`Could not create PDA for delegator ${delegator.toString()}`);
+                            continue;
                         }
                     }
-                    
-                    console.log(`Adding ${remainingAccounts.length} delegator accounts for vote weight calculation`);
                     
                     ix = await program.methods
                         .voteDelegated(vote)
@@ -127,8 +110,6 @@ const ProposalDetail = () => {
                         .remainingAccounts(remainingAccounts)
                         .instruction();
                 } catch (delegatedVoteError) {
-                    console.warn('Delegated vote instruction failed, falling back to regular vote:', delegatedVoteError);
-                    // Fallback to regular vote if delegated vote instruction doesn't exist
                     ix = await program.methods
                         .vote(vote)
                         .accounts({
@@ -138,14 +119,9 @@ const ProposalDetail = () => {
                         .instruction();
                 }
             } else {
-                // Use regular vote instruction for direct voting
-                console.log('Using regular vote instruction');
-                
-                // Get delegators for vote weight calculation
                 const delegators = await getDelegators(wallet.publicKey);
                 const remainingAccounts = [];
                 
-                // Add user accounts for each delegator
                 for (const delegator of delegators) {
                     try {
                         const [delegatorUserPDA] = anchor.web3.PublicKey.findProgramAddressSync(
@@ -158,11 +134,9 @@ const ProposalDetail = () => {
                             isSigner: false,
                         });
                     } catch (e) {
-                        console.warn(`Could not create PDA for delegator ${delegator.toString()}`);
+                        continue;
                     }
                 }
-                
-                console.log(`Adding ${remainingAccounts.length} delegator accounts for vote weight calculation`);
                 
                 ix = await program.methods
                     .vote(vote)
@@ -173,19 +147,13 @@ const ProposalDetail = () => {
                     .remainingAccounts(remainingAccounts)
                     .instruction();
             }
-
+            
             const tx = new Transaction().add(ix);
             const signature = await provider.sendAndConfirm(tx);
-            console.log("Vote transaction signature", signature);
-
-            if (isDelegated) {
-                console.log(`✅ Delegated vote cast: ${wallet.publicKey.toString()} → ${delegationInfo.effectiveVoter.toString()}`);
-            }
-
-            await fetchProposal(); // Refresh the proposal data
-            await loadDelegationInfo(); // Refresh delegation info
+            
+            await fetchProposal();
+            await loadDelegationInfo();
         } catch (err: any) {
-            console.error("Failed to vote:", err);
             setError(err.message || "An error occurred while voting.");
         } finally {
             setIsLoading(false);
@@ -204,7 +172,6 @@ const ProposalDetail = () => {
     const votesAgainst = proposal.votesAgainst.toNumber();
     const totalVotes = votesFor + votesAgainst;
     const forPercentage = totalVotes > 0 ? (votesFor / totalVotes) * 100 : 0;
-    const againstPercentage = totalVotes > 0 ? (votesAgainst / totalVotes) * 100 : 0;
 
     return (
         <div className="bg-gray-950 min-h-screen text-white">
@@ -213,8 +180,7 @@ const ProposalDetail = () => {
                 <div className="bg-gray-800 border border-gray-700 rounded-lg p-8">
                     <h1 className="text-4xl font-extrabold mb-4">{proposal.title}</h1>
                     <p className="text-gray-400 mb-6">{proposal.description}</p>
-
-                    {/* Delegation Info */}
+                    
                     {delegationInfo && wallet?.publicKey && (
                         <div className="bg-gray-900 border border-gray-600 rounded-lg p-4 mb-6">
                             <h3 className="text-lg font-semibold text-cyan-400 mb-2">Voting Information</h3>
@@ -252,29 +218,29 @@ const ProposalDetail = () => {
                             </div>
                         </div>
                     )}
-
+                    
                     <div className="mb-6">
                         <div className="flex justify-between text-sm font-semibold mb-2">
                             <span className="text-green-400">For: {votesFor}</span>
                             <span className="text-red-400">Against: {votesAgainst}</span>
                         </div>
                         <div className="w-full bg-gray-700 rounded-full h-4">
-                            <div
-                                className="bg-green-500 h-4 rounded-l-full"
+                            <div 
+                                className="bg-green-500 h-4 rounded-l-full" 
                                 style={{ width: `${forPercentage}%` }}
                             ></div>
                         </div>
                     </div>
 
                     <div className="flex gap-4">
-                        <button
+                        <button 
                             onClick={() => handleVote(true)}
                             disabled={isLoading}
                             className="bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-6 rounded-lg transition-colors flex-1"
                         >
                             Vote For
                         </button>
-                        <button
+                        <button 
                             onClick={() => handleVote(false)}
                             disabled={isLoading}
                             className="bg-red-600 hover:bg-red-700 text-white font-bold py-3 px-6 rounded-lg transition-colors flex-1"

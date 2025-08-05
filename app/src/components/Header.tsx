@@ -1,4 +1,3 @@
-// File: src/components/Header.tsx
 'use client';
 
 import { WalletMultiButton } from '@solana/wallet-adapter-react-ui';
